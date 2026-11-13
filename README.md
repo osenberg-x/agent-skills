@@ -7,6 +7,7 @@ A collection of agent skills in the `SKILL.md` format. Works with Claude Code, W
 | Skill | What it does |
 |---|---|
 | [`de-jargon`](de-jargon/) | Removes machine-translated jargon from code comments, technical docs, and identifier names |
+| [`adversarial-review`](adversarial-review/) | Adversarial review of a diff or a design: three rounds with different lenses, findings with trigger conditions |
 
 ---
 
@@ -88,6 +89,55 @@ Exit code is 1 when any level-A hit is found, so it drops into pre-commit or CI 
 - **No conversational rewriting.** The goal is precision, not friendliness. Turning a design doc casual is a different problem.
 - **No touching real terms.** Idempotent, timeout, backoff, backpressure, watermark, resume-from-breakpoint, state machine — these have one verifiable definition and are terms, not jargon.
 - **No business decisions on your behalf.** Team habits, established translations, and product names (「账号解冻」 is a feature, not jargon) get asked about first.
+
+---
+
+## adversarial-review
+
+The usual failure in review isn't missing a hunk — it's **reading the same judgment three times**. The three rounds answer three different questions from three different kinds of evidence:
+
+| Round | Question | Evidence | Catches |
+|---|---|---|---|
+| R1 Correctness & completeness | Does it do what it claims? Did everything that should change change? | The code itself, call-site enumeration | Errors, omissions |
+| R2 Failure paths | How does it break? | Interleavings, boundaries, failure injection | Deadlocks, crashes, leaks, half-written state |
+| R3 Regression & blast radius | What else did it break? | Call graph, commit history, tests, compatibility surface | Previously working behaviour |
+| R4 Fix review | Did the fix introduce something new? | Only the delta produced by fixes | The fix itself |
+
+R4 runs only when code changed during the review. Patched code is still unreviewed code.
+
+### Hard gate: no trigger condition, no finding
+
+Every finding must state which input, which interleaving, or which state makes it fail. If you can't write that down, it becomes a question with a verification step attached, and it does not count toward the round's conclusion. That gate is what keeps "this might be a problem" out of the report.
+
+Deadlocks in particular: list every lock-edge the change adds (already holding A → acquires B) and compare it with the established order. **One reversed edge is a deadlock. You don't need to observe it.**
+
+### Severity is consequence × reachability
+
+| Consequence \ Reachability | Normal path | Error / edge path | Theoretical |
+|---|---|---|---|
+| Crash, deadlock, data corruption, auth bypass | Blocking | Blocking | Should-fix |
+| Wrong result, unreliable output | Blocking | Should-fix | Note |
+| Wasted resources, maintainability | Should-fix | Note | Note |
+
+The verdict is one of three: ship / ship after fixes / do not ship. Verdict on the first line, findings sorted by severity — a file-by-file walkthrough buries the blocking issue on page two.
+
+### The report must say what it did not look at
+
+Not compiled, not tested, modules never opened, assumptions never verified — all listed. A review's credibility comes from the boundary it admits, not from the confidence of its tone.
+
+### Also included
+
+- **14 review rules**: read deleted lines individually, never mix refactoring with behaviour changes in one diff, review shared-function changes against every caller, keep the diff proportional to the intent, verify tests by reverting the change, label pre-existing defects separately so they don't hold the change hostage.
+- **Failure-mode catalogue** (`references/failure-modes.md`): ABBA lock order, re-entry while holding a lock, blocking waits under a lock, Qt's same-thread `emit` running slots synchronously, UAF and `[this]` captures, thread affinity and `QSqlDatabase` across threads, iterator invalidation, cross-module new/delete, exceptions crossing a C boundary, shutdown ordering, partial failure and state consistency. Split by language: **Rust** (`unwrap` on a reachable path, `if let` guards living to the end of the block, guards held across `.await`, release-mode integer wrap, what each `unsafe` block assumes) and **Go** (goroutine leaks, sending on a closed channel, concurrent map writes, `RWMutex` writer preference, loop-variable capture).
+- **Getting the diff from any VCS** (`references/vcs-diff.md`): git, svn, and plain directories. The svn part covers reading `M/A/D/R/?/!/C` status codes, `svn diff -c REV` versus `-r A:B`, **unversioned files being invisible to `svn diff`**, property changes (`svn:externals`, `svn:mime-type`, `svn:eol-style`) that quietly alter the build, binaries skipped by the diff, and backing up a patch before `svn revert`.
+- **Reviewing a design rather than code**: same three lenses, reframed as which step fails first / which steps are irreversible / what happens to existing data and old clients, plus a requirement to check every claim about the current codebase against the source.
+- **Report first, fix later**: read-only by default. Every finding gets a stable id (`R1-3` keeps its id across rounds), stands alone, and carries a location, a trigger condition, a consequence, a suggested fix, and a status (open / fixed / declined / needs-answer). Files change only after the user names which findings to fix; the fix itself then goes through R4.
+- **Ask instead of assuming**: facts that aren't in the code, intent the change never stated, and design choices with different costs all go back to the user as questions. An unanswered question caps the verdict below "ship".
+- **Rationalization table**: it's a small change, it compiles, tests are green, there's only one lock.
+
+### When not to use it
+
+Copy and formatting changes, generated code and lockfiles, dependency upgrades (read the changelog instead), and requirements that aren't settled yet.
 
 ---
 
