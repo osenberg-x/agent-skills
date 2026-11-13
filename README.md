@@ -8,6 +8,7 @@ A collection of agent skills in the `SKILL.md` format. Works with Claude Code, W
 |---|---|
 | [`de-jargon`](de-jargon/) | Removes machine-translated jargon from code comments, technical docs, and identifier names |
 | [`adversarial-review`](adversarial-review/) | Adversarial review of a diff or a design: three rounds with different lenses, findings with trigger conditions |
+| [`lossless-merge`](lossless-merge/) | Branch merge (git / svn): mechanically prove nothing from the source branch was dropped, then review before committing |
 
 ---
 
@@ -138,6 +139,69 @@ Not compiled, not tested, modules never opened, assumptions never verified — a
 ### When not to use it
 
 Copy and formatting changes, generated code and lockfiles, dependency upgrades (read the changelog instead), and requirements that aren't settled yet.
+
+---
+
+## lossless-merge
+
+A merge is not a one-line command. The places where work gets lost are not the conflicts:
+
+- The merge succeeds with zero conflicts, and the two sides' changes are semantically broken once combined
+- Conflicts resolved by taking *theirs* wholesale, dropping the other branch's new feature — and the diff shows nothing
+- A branch merged twice, bringing back changes that were already reverted
+- Someone hand-edited svn's `mergeinfo`, so the next merge silently skips revisions
+
+So the flow is about two things: **knowing what should come in, and proving every bit of it arrived**. The merge stops before commit — `--no-commit` on git, the natural state of a working copy on svn — so auditing, compiling and writing the report all happen before history is written. Once committed, undoing it means rewriting history.
+
+### "Nothing lost" is a criterion, not a feeling
+
+Files are classified by who touched them:
+
+| Class | Definition | Requirement |
+|---|---|---|
+| **A only the source changed it** | the target never touched it | must equal the source branch **exactly** |
+| **B only the target changed it** | the source never touched it | must equal the pre-merge target |
+| **C both changed it** | the overlap | human review, and it must be explainable |
+
+Class A is the strongest assertion in the whole flow. The target side is identical to the fork point, so a three-way merge has exactly one valid outcome: the source version. One byte off means something was eaten.
+
+`scripts/merge_audit.py` applies that criterion, stdlib only, git and svn backends:
+
+```bash
+python lossless-merge/scripts/merge_audit.py --source feature/x --target develop
+python lossless-merge/scripts/merge_audit.py --source feature/x --target develop --format md --out audit.md
+```
+
+Exit code 0 all pass, 1 failures, 2 cannot judge. Non-zero means do not commit.
+
+### Two audit timings that are easy to get wrong
+
+| Stage | What assertions compare against |
+|---|---|
+| Merging, not yet committed | **the index**. HEAD is still the target branch; comparing against HEAD reports every incoming file as a failure |
+| Merge already committed | HEAD's tree, with **the merge commit's first parent** as the base |
+
+The second one is the sneaky one. Once the merge is committed, the target branch contains the source, the fork point slides forward to the source head, class A collapses to an empty set — and the report says "pass" after checking nothing. Using `HEAD^1` as the base makes committed merges auditable too.
+
+### What you may decide, and what you must ask
+
+Handled automatically (but recorded in the report for acknowledgement — automation is never silent): identical additions on both sides, whitespace and line endings, union of imports and includes, version numbers, generated files (**regenerate after taking one side**, don't just take one side).
+
+Must ask: both sides editing the same function body, delete-versus-modify, binaries, public headers and interface signatures, schemas and migrations, build scripts and dependency versions, defaults and auth checks, the same symbol or enum value added on both sides.
+
+The real source of loss is the conflict the tool never reports: the same bug fixed twice so both paths now run; colliding enum values swallowed by a `switch` `default`; a config key that exists in three places and only one was updated; a rename on one side and a new caller of the old name on the other. These compile, and the tests often stay green.
+
+### Also included
+
+- **Three references**: `conflicts.md` (decision line, git and svn mechanics with the ours/theirs direction trap, twelve kinds of semantic conflict and how to check each, worked scenarios), `topologies.md` (direction, the four merge directions, the release back-merge chain, why squash breaks re-merge, `mergeinfo` and `--record-only`), `verification.md` (the three lists, build gates, binary comparison, static checks, the paths svn merge silently skips, how to declare what you did not verify).
+- **Three absolute prohibitions**: no deleting branches, no creating branches, no deletion commands of any kind. A dirty working tree is not a reason to clean — `git clean` removes work someone hasn't committed. Print the command, let the human run it.
+- **Four judgement bans**: judging by "were there conflicts", resolving everything to one side, squash on a branch merge, committing your own report.
+- **Rollback table** split by "not committed / committed not pushed / pushed", including the fact that reverting a merge stops the source branch from merging again.
+- **Rationalization table**: no conflicts, it compiles, tests are green, I know this branch, push it and fix later.
+
+### When not to use it
+
+Fast-forward-only merges, cherry-picking a single commit, merging generated files and lockfiles, a target branch with substantial uncommitted work, branches whose history was force-pushed or rebased.
 
 ---
 
