@@ -17,7 +17,7 @@ A collection of agent skills in the `SKILL.md` format. Works with Claude Code, W
 Chinese technical writing has a set of words that look professional and carry no information:
 
 > 门禁、门控、解冻、收窄、切片、收口、落地、闭环、兜底、对齐、沉淀、颗粒度、打通、卡点、
-> 水位、心智、抓手、赋能、骨架、锚点、正交、契约、能力位、缺位、落盘、预算、配额
+> 水位、心智、抓手、赋能、骨架、锚点、正交、契约、能力位、缺位、落盘、预算、配额、占槽、剪枝、载荷
 
 Most of them are single-word translations of English metaphors — gate, gating, thaw, narrow, slice, converge, land, closed-loop, fallback, align, consolidate, granularity, connect, blocker, watermark, mental model, handle, empower, skeleton, anchor, orthogonal, contract, capability bit, absence, persist to disk, budget, quota.
 
@@ -88,7 +88,7 @@ Exit code is 1 when any level-A hit is found, so it drops into pre-commit or CI 
 ### What it won't do
 
 - **No conversational rewriting.** The goal is precision, not friendliness. Turning a design doc casual is a different problem.
-- **No touching real terms.** Idempotent, timeout, backoff, backpressure, watermark, resume-from-breakpoint, state machine — these have one verifiable definition and are terms, not jargon.
+- **No touching real terms.** Idempotent, timeout, backoff, backpressure, watermark, resume-from-breakpoint, state machine, payload — these have one verifiable definition and are terms, not jargon.
 - **No business decisions on your behalf.** Team habits, established translations, and product names (「账号解冻」 is a feature, not jargon) get asked about first.
 
 ---

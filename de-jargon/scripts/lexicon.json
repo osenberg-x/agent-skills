@@ -1,6 +1,6 @@
 {
   "_note": "机器词表。pattern 按 Python re 语法；level A=默认改，B=看上下文；fix 是还原方向而非死替换。",
-  "version": 2,
+  "version": 3,
 
   "whitelist_patterns": [
     "(左|右|居中|两端|垂直|水平|居中对齐)对齐",
@@ -19,7 +19,9 @@
     "契约测试",
     "(磁盘|资源|API|接口|租户|存储|CPU|内存)配额",
     "性能预算",
-    "错误预算"
+    "错误预算",
+    "有效载荷",
+    "网络载荷"
   ],
 
   "entries": [
@@ -46,6 +48,9 @@
 
     { "pattern": "槽位", "level": "A", "family": "spatial", "fix": "位置 / 空闲项 / 第 n 个条目" },
     { "pattern": "(缓存|任务|连接|线程|数据|消息|事件|对象|资源|句柄|会话|队列|请求|空闲|工作)槽", "level": "A", "family": "spatial", "fix": "指明是什么容器里的第几项，或直接说数组下标 / 连接" },
+    { "pattern": "占槽", "level": "A", "family": "spatial", "fix": "写明占住的是什么：扫描会话名额 / 队列位置 / 数组下标；不要用「槽」代替具体容器" },
+    { "pattern": "剪枝", "level": "A", "family": "spatial", "fix": "整目录跳过 / 不再遍历子目录 / 去掉不重要的分支；写明跳过条件和跳过后的影响" },
+    { "pattern": "载荷", "level": "B", "family": "spatial", "fix": "按实际层写：端口消息内容 / 事件字段 / 压缩包内文件内容 / 恶意文件 / 规则数据" },
     { "pattern": "咬合", "level": "A", "family": "spatial", "fix": "对接 / 衔接，并写明两侧分别是什么" },
     { "pattern": "孪生(?!体)", "level": "A", "family": "spatial", "fix": "副本 / 两份需保持一致的数据，写明谁是源" },
     { "pattern": "锚点", "level": "B", "family": "spatial", "fix": "基准 / 参照点 / 固定位置" },

@@ -17,6 +17,8 @@
 | 现有 | 问题 | 改法 |
 |---|---|---|
 | `slot` / `slot_count` / `m_slot` | slot 在多数场景只是"第几个位置"，不是领域概念。**例外：signals/slots 模式（Qt、boost::signals2）里的 slot 是真术语，保留** | `index`、`entry`、`connection`、`position`、`free_index` |
+| `prune` / `prune_dirs` | 通常指"整目录跳过"或"去掉不重要的分支" | `skip_dir_tree`、`excluded_dir` |
+| `payload`（泛用） | 消息体是真术语；压缩包内文件、恶意文件不是 payload | `message_body`、`archive_entry`、`malicious_file` |
 | `gate` / `gate_check` / `gating` | 除非真是硬件门或逻辑门 | `requires_auth`、`check_permission()`、`is_enabled()` |
 | `thaw()` / `thawed` | thaw 只是"从暂停恢复"的一种说法 | `resume()`、`unfreeze()`、`restore()` |
 | `converge()` / `converged` | 除非真在做数值收敛 | `settle()`、`finalize()`、`merge()` |
