@@ -2,13 +2,14 @@
 
 # agent-skills
 
-A collection of agent skills in the `SKILL.md` format. Works with Claude Code, WorkBuddy, and any other tool that loads Agent Skills. Each top-level directory is one skill — link or copy it into that tool's skills directory.
+A collection of agent skills in the `SKILL.md` format. Install them into Claude Code, Codex, Cursor, and other tools that load Agent Skills with the [skills CLI](https://github.com/vercel-labs/skills). Each top-level directory is one skill.
 
 | Skill | What it does |
 |---|---|
 | [`de-jargon`](de-jargon/) | Removes machine-translated jargon from code comments, technical docs, and identifier names |
 | [`adversarial-review`](adversarial-review/) | Adversarial review of a diff or a design: three rounds with different lenses, findings with trigger conditions |
 | [`lossless-merge`](lossless-merge/) | Branch merge (git / svn): mechanically prove nothing from the source branch was dropped, then review before committing |
+| [`guided-implementation`](guided-implementation/) | Teaches the user to build it: design → plan → per-stage guides, without writing their code |
 
 ---
 
@@ -205,64 +206,55 @@ Fast-forward-only merges, cherry-picking a single commit, merging generated file
 
 ---
 
+## guided-implementation
+
+The user writes the code; the agent writes the material, sets the acceptance bar, and grades. Use it when the goal is learning a stack, not when the goal is shipping.
+
+It depends on `brainstorming` and `writing-plans` being installed; if either is missing, it stops at the first gate and tells the user.
+
+Three gates, and each one needs an explicit approval before the next starts:
+
+1. **Design** — invokes `brainstorming`; the spec lands in `docs/superpowers/specs/`.
+2. **Plan** — invokes `writing-plans`, then appends a stage table (stage / tasks covered / acceptance entry point / net lines / files). Each stage stays under 400 lines and 8 files and must stand alone.
+3. **Guided build** — one document per stage. The user implements it, the agent runs the acceptance list, records the result in `PROGRESS.md`, and only then writes the next document.
+
+Every stage document has eight sections by default (a trivial stage may drop why-this-design and common errors): where this sits in the system, why this design, pre-flight checks, implementation steps (complete files plus why this way), local run, acceptance list, common errors, checkpoints. The acceptance list needs at least two negative cases — otherwise a hollow implementation passes.
+
+Every acceptance runs the code-vs-document comparison, pass or fail; on a pass the differences are still recorded, and a behavioral difference is confirmed with the user and, if intended, added to the acceptance list and document. On failure, attribute first: identical means the document is the bug; a logical difference means the user deviated; an environment problem is fixed as an environment problem. Contract changes (signatures, data structures, error codes, config keys) require re-running the accepted stages that depend on them.
+
+Red lines: never edit the user's code, never implement for them, never accept before they say "done", never write the next document before acceptance finishes.
+
+---
+
 ## Install
 
-Clone anywhere, then link or copy the skills you want into your tool's skills directory:
-
-- WorkBuddy: `~/.workbuddy/skills/`
-- Claude Code: `~/.claude/skills/`
-
-Check your tool's docs for the exact path.
-
-### Link into every agent on this machine
-
-If you run several agents side by side, let the script find their skills directories for you:
-
-```powershell
-.\scripts\install-all.ps1 -DryRun      # preview
-.\scripts\install-all.ps1              # create the junctions
-.\scripts\install-all.ps1 -Uninstall   # remove them
-```
+Install straight from the repository with the [skills CLI](https://github.com/vercel-labs/skills) — no clone needed:
 
 ```bash
-./scripts/install-all.sh --dry-run
-./scripts/install-all.sh
-./scripts/install-all.sh --uninstall
+# See what the repository ships
+npx skills add osenberg-x/agent-skills --list
+
+# Install every skill globally, to every agent
+npx skills add osenberg-x/agent-skills --all -g
+
+# Install one skill
+npx skills add osenberg-x/agent-skills --skill de-jargon -g
+
+# Windows without symlink permission: install copies
+npx skills add osenberg-x/agent-skills --all -g --copy
 ```
 
-It scans `<home>/<agent>/skills` and `<home>/<agent>/<sub>/skills`, skips plugin caches
-(`connectors`, `marketplace`) and nested `skills/skills`, and reports what it changed.
-Idempotent — running it twice does nothing the second time.
-
-### Link one skill manually
-
-The examples below use WorkBuddy.
-
-**Windows — directory junction, edits sync automatically, no admin rights needed**
-
-```bat
-git clone https://github.com/osenberg-x/agent-skills.git %USERPROFILE%\agent-skills
-mklink /J "%USERPROFILE%\.workbuddy\skills\de-jargon" "%USERPROFILE%\agent-skills\de-jargon"
-```
-
-**macOS / Linux**
+Requires Node.js 22.20+. Without `-g`, skills go into the current project and are recorded in `skills-lock.json`; with `-g`, they go into your user directories. Reopen your session after installing; skills are loaded at startup.
 
 ```bash
-git clone https://github.com/osenberg-x/agent-skills.git ~/agent-skills
-ln -s ~/agent-skills/de-jargon ~/.workbuddy/skills/de-jargon
+npx skills update -g             # update
+npx skills remove -g de-jargon   # remove
+npx skills list -g               # list installed
 ```
-
-**Copy only, no update tracking**
-
-```bash
-cp -r agent-skills/de-jargon ~/.workbuddy/skills/
-```
-
-Reopen your session after installing; skills are loaded at startup.
 
 ## Adding a skill
 
-Create a directory at the repo root with a `SKILL.md` containing YAML frontmatter (`name` and `description` are required). Add `references/` and `scripts/` as needed, then add a row to the table above.
+Create a directory at the repo root with a `SKILL.md` containing YAML frontmatter (`name` and `description` are required). Add `references/` and `scripts/` as needed, then add a row to the table above. Nothing to change on the install side: `npx skills add` discovers directories containing `SKILL.md`.
 
 ```
 <skill-name>/

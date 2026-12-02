@@ -2,13 +2,14 @@
 
 # agent-skills
 
-通用的 agent skills 合集，遵循 `SKILL.md` 规范 —— Claude Code、WorkBuddy，以及任何支持 Agent Skills 的工具都能直接加载。每个目录是一个独立 skill，复制或链接到对应工具的 skills 目录即可。
+通用的 agent skills 合集，遵循 `SKILL.md` 规范。用 [skills CLI](https://github.com/vercel-labs/skills) 一条命令装到 Claude Code、Codex、Cursor 等支持 Agent Skills 的工具。每个目录是一个独立 skill。
 
 | Skill | 作用 |
 |---|---|
 | [`de-jargon`](de-jargon/) | 清除代码注释、技术文档与标识符里的 AI 式工程黑话 |
 | [`adversarial-review`](adversarial-review/) | 对抗式评审代码改动或方案：三轮不同视角，产出带触发条件的发现清单 |
 | [`lossless-merge`](lossless-merge/) | 合并分支（git / svn）：机械证明源分支的改动一个都没丢，出审核报告后才提交 |
+| [`guided-implementation`](guided-implementation/) | 带用户写代码：方案 → 计划 → 分阶段指导文档，不替用户实现 |
 
 ---
 
@@ -203,64 +204,55 @@ python lossless-merge/scripts/merge_audit.py --source feature/x --target develop
 
 ---
 
+## guided-implementation
+
+用户自己敲代码，agent 写教材、出验收、做检查。目标是把功能学会，不是把功能做完。
+
+依赖已安装的 `brainstorming` 与 `writing-plans`；缺任何一个会在第一步停下并提示。
+
+三步，每步都要用户明确批准才进下一步：
+
+1. **方案**——调用 `brainstorming`，spec 写进 `docs/superpowers/specs/`。
+2. **计划**——调用 `writing-plans`，末尾追加阶段划分表（阶段 / 覆盖任务 / 验收入口 / 净增行数 / 文件数）。每阶段 ≤400 行、≤8 个文件，且能独立验收。
+3. **带做**——一个阶段一份文档。用户实现、agent 跑验收清单、结果记进 `PROGRESS.md`，通过才写下一份。
+
+阶段文档默认八段（简单阶段可省第 2、7 段）：在系统里的位置、为什么这么设计、动手前检查、实现步骤（完整文件 + 为什么这么写）、自己先跑一遍、验收清单、常见错误、检查点。验收清单至少两条反例，否则偷工减料的实现也能通过。
+
+每次验收都跑一次实现与文档的比对，通过时也跑，差异写进记录；行为差异先跟用户确认，确认是本阶段要的，就补进验收清单和文档。失败先归责：完全按文档写就是文档的 bug；有逻辑偏离就是用户改动，指出位置让他自己修；环境问题先修环境。改到接口签名、数据结构、错误码、配置项这类契约时，要回验受影响的已通过阶段。
+
+红线：不改用户业务代码，不代写，用户没说“好了”不验收，验收没跑完不写下一份。
+
+---
+
 ## 安装
 
-克隆到任意位置，再把需要的 skill 链接或复制进你所使用工具的 skills 目录。常见位置：
-
-- WorkBuddy：`~/.workbuddy/skills/`
-- Claude Code：`~/.claude/skills/`
-
-以各工具文档为准。
-
-### 一次装到本机所有 agent
-
-同时用多个 agent 的话，让脚本自己去找各家的 skills 目录：
-
-```powershell
-.\scripts\install-all.ps1 -DryRun      # 先看会改什么
-.\scripts\install-all.ps1              # 建立联接
-.\scripts\install-all.ps1 -Uninstall   # 全部撤掉
-```
+用 [skills CLI](https://github.com/vercel-labs/skills) 直接从仓库安装，不需要克隆：
 
 ```bash
-./scripts/install-all.sh --dry-run
-./scripts/install-all.sh
-./scripts/install-all.sh --uninstall
+# 先看仓库里有哪些 skill
+npx skills add osenberg-x/agent-skills --list
+
+# 全部 skill 装到所有 agent（全局）
+npx skills add osenberg-x/agent-skills --all -g
+
+# 只装一个
+npx skills add osenberg-x/agent-skills --skill de-jargon -g
+
+# Windows 上没有符号链接权限时，安装副本
+npx skills add osenberg-x/agent-skills --all -g --copy
 ```
 
-扫描 `<home>/<agent>/skills` 与 `<home>/<agent>/<子目录>/skills`，跳过插件缓存
-（`connectors`、`marketplace`）和嵌套的 `skills/skills`，执行完报告改了什么。
-可以重复跑，第二次什么都不会做。
-
-### 只装一个，手动来
-
-下面的示例以 WorkBuddy 为例。
-
-**Windows（目录联接，改动自动同步，无需管理员权限）**
-
-```bat
-git clone https://github.com/osenberg-x/agent-skills.git %USERPROFILE%\agent-skills
-mklink /J "%USERPROFILE%\.workbuddy\skills\de-jargon" "%USERPROFILE%\agent-skills\de-jargon"
-```
-
-**macOS / Linux**
+需要 Node.js 22.20+。不加 `-g` 时装到当前项目，并写入 `skills-lock.json`；加 `-g` 装到用户目录。装完重新打开会话，skill 才会出现在列表里。
 
 ```bash
-git clone https://github.com/osenberg-x/agent-skills.git ~/agent-skills
-ln -s ~/agent-skills/de-jargon ~/.workbuddy/skills/de-jargon
+npx skills update -g             # 更新
+npx skills remove -g de-jargon   # 卸载
+npx skills list -g               # 查看已安装
 ```
-
-**只想要副本（不跟踪更新）**
-
-```bash
-cp -r agent-skills/de-jargon ~/.workbuddy/skills/
-```
-
-装好后需要**重新打开会话**，skill 才会出现在列表里。
 
 ## 加新 skill
 
-在本仓库根目录新建一个文件夹，放 `SKILL.md`（含 YAML frontmatter 的 `name` 和 `description`），需要的话再加 `references/` 和 `scripts/`。然后在上面表格里加一行。
+在本仓库根目录新建一个文件夹，放 `SKILL.md`（含 YAML frontmatter 的 `name` 和 `description`），需要的话再加 `references/` 和 `scripts/`。然后在上面表格里加一行。安装侧不用改：`npx skills add` 会发现仓库里含 `SKILL.md` 的目录。
 
 单 skill 的可选资源结构：
 
